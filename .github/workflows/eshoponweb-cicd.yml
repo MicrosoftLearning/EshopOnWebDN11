@@ -18,7 +18,7 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -29,14 +29,14 @@ jobs:
         run: dotnet build eShopOnWeb.sln --configuration Release --no-restore
       - name: Test
         run: dotnet test eShopOnWeb.sln --configuration Release --no-build
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Test chat frontend
         run: node --test tests/JavaScript/catalog-chat.test.cjs
       - name: Publish ChatApi
         run: dotnet publish src/ChatApi/ChatApi.csproj -c Release --no-build -o artifacts/ChatApi
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ChatApi
           path: artifacts/ChatApi
@@ -47,13 +47,13 @@ jobs:
           cd artifacts/Website
           zip -r ../Web.zip .
       - name: Upload website
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Website
           path: artifacts/Web.zip
           if-no-files-found: error
       - name: Upload infrastructure
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Bicep
           path: infra
@@ -72,16 +72,16 @@ jobs:
       LOCATION: ${{ vars.AZURE_LOCATION }}
       WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Website
           path: Website
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Bicep
           path: Bicep
       - name: Azure login with federated identity
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

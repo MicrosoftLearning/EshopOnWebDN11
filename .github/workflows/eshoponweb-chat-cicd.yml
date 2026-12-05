@@ -19,18 +19,18 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Test, audit, validate Bicep and package both apps and tested image
         shell: pwsh
         run: |
           & ./scripts/Build-Course.ps1 -ArtifactRoot "$env:RUNNER_TEMP/Course" -SourceVersion "${{ github.sha }}" -BuildChatImage
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: Course
           path: ${{ runner.temp }}/Course
@@ -57,11 +57,11 @@ jobs:
       EXISTING_FOUNDRY_ACCOUNT_NAME: ${{ vars.EXISTING_FOUNDRY_ACCOUNT_NAME }}
       EXISTING_FOUNDRY_ENDPOINT: ${{ vars.EXISTING_FOUNDRY_ENDPOINT }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Course
           path: Course
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -70,7 +70,7 @@ jobs:
         shell: pwsh
         run: |
           & ./Course/Scripts/Deploy-Course.ps1 -Phase Foundation -ArtifactRoot "$PWD/Course" -MetadataRoot "$PWD/Metadata"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: DeploymentMetadata
           path: Metadata
@@ -87,15 +87,15 @@ jobs:
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
       CHAT_API_CLIENT_ID: ${{ vars.CHAT_API_CLIENT_ID }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Course
           path: Course
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: DeploymentMetadata
           path: Metadata
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
