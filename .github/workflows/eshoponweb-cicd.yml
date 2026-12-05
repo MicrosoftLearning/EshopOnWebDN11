@@ -72,11 +72,11 @@ jobs:
       LOCATION: ${{ vars.AZURE_LOCATION }}
       WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Website
           path: Website
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Bicep
           path: Bicep
