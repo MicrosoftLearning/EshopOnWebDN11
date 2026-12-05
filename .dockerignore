@@ -1,0 +1,12 @@
+.dockerignore
+.env
+.env.*
+.azure
+.git
+.gitignore
+.vs
+.vscode
+**/bin
+**/obj
+artifacts
+**/.toolstarget
