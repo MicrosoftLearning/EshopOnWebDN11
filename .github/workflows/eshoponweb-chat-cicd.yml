@@ -57,7 +57,7 @@ jobs:
       EXISTING_FOUNDRY_ACCOUNT_NAME: ${{ vars.EXISTING_FOUNDRY_ACCOUNT_NAME }}
       EXISTING_FOUNDRY_ENDPOINT: ${{ vars.EXISTING_FOUNDRY_ENDPOINT }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Course
           path: Course
@@ -87,11 +87,11 @@ jobs:
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
       CHAT_API_CLIENT_ID: ${{ vars.CHAT_API_CLIENT_ID }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: Course
           path: Course
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: DeploymentMetadata
           path: Metadata
