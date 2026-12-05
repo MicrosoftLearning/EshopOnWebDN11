@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: |
           & ./scripts/Build-Course.ps1 -ArtifactRoot "$env:RUNNER_TEMP/Course" -SourceVersion "${{ github.sha }}" -BuildChatImage
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: Course
           path: ${{ runner.temp }}/Course
@@ -70,7 +70,7 @@ jobs:
         shell: pwsh
         run: |
           & ./Course/Scripts/Deploy-Course.ps1 -Phase Foundation -ArtifactRoot "$PWD/Course" -MetadataRoot "$PWD/Metadata"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: DeploymentMetadata
           path: Metadata

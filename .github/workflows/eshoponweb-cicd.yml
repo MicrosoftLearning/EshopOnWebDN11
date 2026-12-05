@@ -36,7 +36,7 @@ jobs:
         run: node --test tests/JavaScript/catalog-chat.test.cjs
       - name: Publish ChatApi
         run: dotnet publish src/ChatApi/ChatApi.csproj -c Release --no-build -o artifacts/ChatApi
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ChatApi
           path: artifacts/ChatApi
@@ -47,13 +47,13 @@ jobs:
           cd artifacts/Website
           zip -r ../Web.zip .
       - name: Upload website
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Website
           path: artifacts/Web.zip
           if-no-files-found: error
       - name: Upload infrastructure
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Bicep
           path: infra
