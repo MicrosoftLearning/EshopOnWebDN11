@@ -681,6 +681,15 @@ The upstream repository documents a dev container, but its ignored
 
 ## Running the sample using Docker
 
+The SQL samples use `<yourcomplexpasswordhere>` as a placeholder, not a usable
+password. Before running Docker with SQL Server, replace it with the same
+strong, SQL Server-compliant password in `docker-compose.yml` (or
+`docker-compose-webapp.yml`, if using that sample) and in both connection
+strings in `src/Web/appsettings.Docker.json` and
+`src/PublicApi/appsettings.Docker.json`. Do not commit your real password;
+use environment variables or a secret store for shared/deployed environments.
+The in-memory Azure training deployment does not require a SQL password.
+
 You can run the Web sample by running these commands from the root folder (where the .sln file is located):
 
 ```
