@@ -56,8 +56,10 @@ for ($attempt = 1; $attempt -le 12; $attempt++) {
         }
         if ($response.StatusCode -notin 502, 503) { throw "Chat inference failed: $($response.StatusCode) $($response.Content)" }
         Write-Host "Inference unavailable while identities/model warm up: HTTP $($response.StatusCode)."
-    } elseif ($page.StatusCode -notin 502, 503) {
+    } elseif ($page.StatusCode -notin 404, 502, 503) {
         throw "Chat page failed: $($page.StatusCode)."
+    } else {
+        Write-Host "Chat page not ready after configuration restart: HTTP $($page.StatusCode) ($attempt/12)."
     }
     if ($attempt -eq 12) { throw 'The deployed chat workload did not become usable within the retry budget.' }
     Write-Host "Retrying deployment smoke test ($attempt/12)."

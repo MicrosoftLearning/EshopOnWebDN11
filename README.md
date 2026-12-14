@@ -271,7 +271,9 @@ Pipeline flow:
    deploy [ChatApi](infra/chat-container.bicep) by registry digest, configure
    [Web's authenticated backend](infra/chat-web-config.bicep), verify the ZIP
    hash, and deploy it without rebuilding.
-4. **Verification:** require anonymous ChatApi inference to return 401, then
+4. **Verification:** retry startup HTTP 404/502/503 from Web's `/Chat` page
+   within the existing 12-attempt budget while its configuration restart completes.
+   Require anonymous ChatApi inference to return 401, then
    submit a real storefront catalog prompt with its antiforgery token. Require
    a completed Foundry answer with valid catalog products priced below 10.
    Authentication/model failures fail the deployment; health alone is not success.
