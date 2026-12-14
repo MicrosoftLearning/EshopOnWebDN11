@@ -24,6 +24,11 @@ code .
 Install the .NET 11 SDK; [global.json](global.json) selects stable SDK
 `11.0.100` with roll-forward to later .NET 11 feature bands.
 
+Package versions are managed in [Directory.Packages.props](Directory.Packages.props).
+The transitive `Microsoft.Bcl.Cryptography` dependency is centrally pinned to a
+patched version. Keep NuGet auditing enabled when updating dependencies; the
+course build treats vulnerability warnings as errors.
+
 From this folder in PowerShell:
 
 ```powershell
