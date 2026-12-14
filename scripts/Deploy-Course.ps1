@@ -42,18 +42,18 @@ function Invoke-RegistryCommand([string] $Command, [string[]] $Arguments) {
         if ($text -notmatch '(?i)unauthorized|denied|authorizationfailed|\b401\b|\b403\b' -or $attempt -eq 12) {
             throw "$Command failed ($code). Review the registry permissions/error above."
         }
-        function Get-ObservabilityParameters {
-            if (-not $foundation.ContainsKey('observabilityEnabled')) { return @{} }
-            $values = @{ enableObservability = $foundation.observabilityEnabled.value }
-            foreach ($key in 'observabilityConnectionString', 'observabilityEnvironmentName', 'observabilitySourceVersion') {
-                if (-not $foundation.ContainsKey($key)) { throw "Missing foundation output $key; reprovision using the matching artifact." }
-                $values[$key] = $foundation[$key].value
-            }
-            return $values
-        }
         Write-Host "Waiting for new ACR RBAC grants to propagate (attempt $attempt/12)."
         Start-Sleep -Seconds 10
     }
+}
+function Get-ObservabilityParameters {
+    if (-not $foundation.ContainsKey('observabilityEnabled')) { return @{} }
+    $values = @{ enableObservability = $foundation.observabilityEnabled.value }
+    foreach ($key in 'observabilityConnectionString', 'observabilityEnvironmentName', 'observabilitySourceVersion') {
+        if (-not $foundation.ContainsKey($key)) { throw "Missing foundation output $key; reprovision using the matching artifact." }
+        $values[$key] = $foundation[$key].value
+    }
+    return $values
 }
 $resourceGroup = Get-RequiredEnvironment 'AZURE_RESOURCE_GROUP'
 $location = Get-RequiredEnvironment 'AZURE_LOCATION'
