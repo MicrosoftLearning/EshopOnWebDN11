@@ -88,6 +88,8 @@ Unknown product references, interrupted responses, and backend errors fail
 explicitly; the app does not substitute simulated AI answers. Product text and
 conversation history are treated as untrusted input. AI text can still be
 inaccurate; the UI displays this limitation.
+Invalid answers return HTTP 503 before streaming starts, or an `error` event
+after streaming starts, rather than aborting the response stream.
 
 ### Configure and run
 

@@ -104,7 +104,7 @@ public sealed class ShopChatController : ControllerBase
             _logger.LogWarning(ex, "The catalog assistant timed out.");
             return await ReportFailureAsync("The catalog assistant timed out. Please try again.");
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or System.Text.Json.JsonException
             or AuthenticationFailedException or CredentialUnavailableException)
         {
             operation.Fail("upstream_error");

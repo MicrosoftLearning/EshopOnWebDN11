@@ -69,6 +69,8 @@ public class CatalogChatTests
         Assert.All(activities, activity =>
         {
             Assert.Equal(outcome, activity.GetTagItem("chat.outcome"));
+            Assert.Equal(outcome == "completed" ? "none" : "upstream_error",
+                activity.GetTagItem("chat.failure_reason"));
             Assert.Equal(status, activity.Status);
             Assert.DoesNotContain(activity.TagObjects, tag => tag.Value?.ToString()?.Contains("Show mugs.") == true);
         });
@@ -233,6 +235,25 @@ public class CatalogChatTests
         using var response = await AskAsync(client, """{"messages":[{"role":"user","content":"Show mugs."}]}""");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Contains("unavailable", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("length", "Partial answer.")]
+    [InlineData("stop", "Unknown mug [[product:999]].")]
+    public async Task ApiReportsInvalidAnswersAsStreamErrors(string finishReason, string answer)
+    {
+        using var foundry = new FoundryHandler(answer, finishReason);
+        using var api = CreateApi(foundry);
+        using var client = api.CreateClient();
+        using var response = await client.PostAsJsonAsync("/chat", new GroundedChatRequest(
+            [new("user", "Show mugs.")],
+            [new(2, "Mug", "A mug", 8.5m, ".NET", "Mug", 2, 1, "/images/products/2.png")]));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var events = await ReadEventsAsync(response);
+        Assert.Contains(events, e => e.Type == "delta");
+        Assert.DoesNotContain(events, e => e.Type == "completed");
+        Assert.Equal("error", events[^1].Type);
+        Assert.Contains("unavailable", events[^1].Error);
     }
 
     [Fact]
