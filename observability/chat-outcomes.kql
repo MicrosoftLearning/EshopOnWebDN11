@@ -1,7 +1,9 @@
 let Environment = "YOUR-ENVIRONMENT";
+let WebRole = "YOUR-WEB-ROLE";
+let ChatRole = "YOUR-CHAT-ROLE";
 AppDependencies
 | where TimeGenerated > ago(30m)
-| where AppRoleName in ("eshop-web", "eshop-chat") and Name == "eshop.chat"
+| where AppRoleName in (WebRole, ChatRole) and Name == "eshop.chat"
 | where tostring(Properties["deployment.environment"]) == Environment
 | project TimeGenerated, AppRoleName, OperationId, Id, ParentId, DurationMs,
     Outcome = tostring(Properties["chat.outcome"]),

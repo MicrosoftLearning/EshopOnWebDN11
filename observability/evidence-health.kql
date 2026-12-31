@@ -1,9 +1,11 @@
 let Environment = "YOUR-ENVIRONMENT";
 let SourceVersion = "YOUR-SOURCE-VERSION";
-let Roles = datatable(AppRoleName:string) ["eshop-web", "eshop-chat"];
+let WebRole = "YOUR-WEB-ROLE";
+let ChatRole = "YOUR-CHAT-ROLE";
+let Roles = union (print AppRoleName = WebRole), (print AppRoleName = ChatRole);
 let Evidence = AppDependencies
 | where TimeGenerated > ago(30m)
-| where AppRoleName in ("eshop-web", "eshop-chat") and Name == "eshop.chat"
+| where AppRoleName in (WebRole, ChatRole) and Name == "eshop.chat"
 | extend Outcome = tostring(Properties["chat.outcome"])
 | summarize
     Operations = count(),

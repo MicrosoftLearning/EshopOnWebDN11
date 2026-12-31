@@ -19,27 +19,42 @@ param webSku string = 'B1'
 param enableObservability bool = false
 param environmentName string = 'training'
 param sourceVersion string = ''
+param usePreparedAccess bool = false
+param preparedWebIdentityName string = ''
+param preparedChatIdentityName string = ''
 
 var suffix = uniqueString(resourceGroup().id)
 var foundryName = 'aoai-${suffix}'
-resource webIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+resource preparedWebIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: preparedWebIdentityName
+}
+resource preparedChatIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: preparedChatIdentityName
+}
+resource webIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (!usePreparedAccess) {
   name: 'id-web-${suffix}'
   location: location
   tags: tags
 }
-resource chatIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+resource chatIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (!usePreparedAccess) {
   name: 'id-chat-${suffix}'
   location: location
   tags: tags
 }
-resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
+var webIdentityId = usePreparedAccess ? preparedWebIdentity.id : webIdentity!.id
+var webIdentityClientId = usePreparedAccess ? preparedWebIdentity.properties.clientId : webIdentity!.properties.clientId
+var webIdentityPrincipalId = usePreparedAccess ? preparedWebIdentity.properties.principalId : webIdentity!.properties.principalId
+var chatIdentityId = usePreparedAccess ? preparedChatIdentity.id : chatIdentity!.id
+var chatIdentityClientId = usePreparedAccess ? preparedChatIdentity.properties.clientId : chatIdentity!.properties.clientId
+var chatIdentityPrincipalId = usePreparedAccess ? preparedChatIdentity.properties.principalId : chatIdentity!.properties.principalId
+resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
   name: 'acr${suffix}'
   location: location
   tags: tags
   sku: { name: 'Basic' }
-  properties: { adminUserEnabled: false }
+  properties: { adminUserEnabled: false, roleAssignmentMode: 'LegacyRegistryPermissions' }
 }
-resource pushAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+resource pushAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!usePreparedAccess) {
   name: guid(registry.id, deploymentPrincipalId, 'push')
   scope: registry
   properties: {
@@ -48,11 +63,11 @@ resource pushAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '8311e382-0749-4cb8-b61a-304f252e45ec')
   }
 }
-resource pullAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(registry.id, chatIdentity.id, 'pull')
+resource pullAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!usePreparedAccess) {
+  name: guid(registry.id, chatIdentityId, 'pull')
   scope: registry
   properties: {
-    principalId: chatIdentity.properties.principalId
+    principalId: chatIdentityPrincipalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
   }
@@ -68,9 +83,10 @@ module observability 'chat-observability.bicep' = if (enableObservability) {
   params: {
     location: location
     workspaceResourceId: logs.id
-    webPrincipalId: webIdentity.properties.principalId
-    chatPrincipalId: chatIdentity.properties.principalId
+    webPrincipalId: webIdentityPrincipalId
+    chatPrincipalId: chatIdentityPrincipalId
     tags: tags
+    createRoleAssignments: !usePreparedAccess
   }
 }
 resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
@@ -100,7 +116,7 @@ resource web 'Microsoft.Web/sites@2022-09-01' = {
   location: location
   tags: union(tags, { 'azd-service-name': 'web' })
   kind: 'app,linux'
-  identity: { type: 'UserAssigned', userAssignedIdentities: { '${webIdentity.id}': {} } }
+  identity: { type: 'UserAssigned', userAssignedIdentities: { '${webIdentityId}': {} } }
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
@@ -120,7 +136,7 @@ resource web 'Microsoft.Web/sites@2022-09-01' = {
       ], enableObservability ? [
         { name: 'Observability__Enabled', value: 'true' }
         { name: 'Observability__ConnectionString', value: observability!.outputs.connectionString }
-        { name: 'Observability__ManagedIdentityClientId', value: webIdentity.properties.clientId }
+        { name: 'Observability__ManagedIdentityClientId', value: webIdentityClientId }
         { name: 'Observability__EnvironmentName', value: environmentName }
         { name: 'Observability__SourceVersion', value: sourceVersion }
       ] : [])
@@ -138,19 +154,19 @@ module foundry 'chat-foundry.bicep' = if (!useExistingFoundry) {
     capacity: modelCapacity
   }
 }
-module inferenceAccess 'chat-foundry-access.bicep' = {
+module inferenceAccess 'chat-foundry-access.bicep' = if (!usePreparedAccess) {
   name: 'foundry-inference-access'
   scope: resourceGroup(useExistingFoundry ? existingFoundryResourceGroup : resourceGroup().name)
   params: {
     accountName: useExistingFoundry ? existingFoundryAccountName : foundry!.outputs.name
-    principalId: chatIdentity.properties.principalId
+    principalId: chatIdentityPrincipalId
   }
 }
 output webAppName string = web.name
 output webAppUrl string = 'https://${web.properties.defaultHostName}'
-output webIdentityClientId string = webIdentity.properties.clientId
-output chatIdentityClientId string = chatIdentity.properties.clientId
-output chatIdentityId string = chatIdentity.id
+output webIdentityClientId string = webIdentityClientId
+output chatIdentityClientId string = chatIdentityClientId
+output chatIdentityId string = chatIdentityId
 output registryName string = registry.name
 output registryLoginServer string = registry.properties.loginServer
 output environmentId string = environment.id

@@ -10,6 +10,19 @@ foreach ($key in 'AZURE_ENV_NAME', 'AZURE_SUBSCRIPTION_ID', 'AZURE_LOCATION') {
 }
 az account set --subscription $settings.AZURE_SUBSCRIPTION_ID
 if ($Phase -eq 'Initialize') {
+    if ($settings.ContainsKey('USE_PREPARED_ACCESS') -and $settings.USE_PREPARED_ACCESS -notin 'true', 'false') {
+        throw 'USE_PREPARED_ACCESS must be true or false.'
+    }
+    if ($settings.ContainsKey('USE_PREPARED_ACCESS') -and $settings.USE_PREPARED_ACCESS -eq 'true') {
+        foreach ($key in 'AZURE_RESOURCE_GROUP', 'PREPARED_WEB_IDENTITY_NAME', 'PREPARED_CHAT_IDENTITY_NAME', 'CHAT_API_CLIENT_ID') {
+            if (-not $settings.ContainsKey($key) -or [string]::IsNullOrWhiteSpace($settings[$key])) {
+                throw "Configure $key using azd env set for prepared access."
+            }
+        }
+        if ($settings.PREPARED_WEB_IDENTITY_NAME -eq $settings.PREPARED_CHAT_IDENTITY_NAME) {
+            throw 'The prepared Web and Chat identities must be distinct.'
+        }
+    }
     $sourceVersion = (git -C $root rev-parse HEAD).Trim()
     if ($settings.ContainsKey('ENABLE_OBSERVABILITY') -and $settings.ENABLE_OBSERVABILITY -notin 'true', 'false') {
         throw 'ENABLE_OBSERVABILITY must be true or false.'

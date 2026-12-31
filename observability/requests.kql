@@ -1,8 +1,10 @@
 let Environment = "YOUR-ENVIRONMENT";
 let SourceVersion = "YOUR-SOURCE-VERSION";
+let WebRole = "YOUR-WEB-ROLE";
+let ChatRole = "YOUR-CHAT-ROLE";
 AppRequests
 | where TimeGenerated > ago(30m)
-| where AppRoleName in ("eshop-web", "eshop-chat")
+| where AppRoleName in (WebRole, ChatRole)
 | where tostring(Properties["deployment.environment"]) == Environment
     and tostring(Properties["source.commit"]) == SourceVersion
 | where Url !endswith "/health" and Url !endswith "/health/live"

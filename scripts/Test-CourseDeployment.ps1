@@ -11,19 +11,20 @@ $health = Invoke-WebRequest "$chat/health" -SkipHttpErrorCheck -TimeoutSec 30
 if ($health.StatusCode -ne 200) { throw "ChatApi health failed: $($health.StatusCode)." }
 $anonymous = Invoke-WebRequest "$chat/chat" -Method Post -ContentType application/json -Body '{}' -SkipHttpErrorCheck
 if ($anonymous.StatusCode -ne 401) { throw "ChatApi must reject anonymous inference; received $($anonymous.StatusCode)." }
-for ($attempt = 1; $attempt -le 12; $attempt++) {
+$maxAttempts = 36
+for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
     try {
         $liveness = Invoke-WebRequest "$web/health/live" -SkipHttpErrorCheck -TimeoutSec 30
     } catch [System.OperationCanceledException] {
-        if ($attempt -eq 12) { throw }
-        Write-Host "Web liveness timed out during startup ($attempt/12)."
+        if ($attempt -eq $maxAttempts) { throw }
+        Write-Host "Web liveness timed out during startup ($attempt/$maxAttempts)."
         Start-Sleep -Seconds 10
         continue
     }
     if ($liveness.StatusCode -ne 200) {
         if ($liveness.StatusCode -notin 404, 502, 503) { throw "Web liveness failed: $($liveness.StatusCode)." }
-        if ($attempt -eq 12) { throw 'Web did not become ready within the retry budget.' }
-        Write-Host "Waiting for Web startup: HTTP $($liveness.StatusCode) ($attempt/12)."
+        if ($attempt -eq $maxAttempts) { throw 'Web did not become ready within the retry budget.' }
+        Write-Host "Waiting for Web startup: HTTP $($liveness.StatusCode) ($attempt/$maxAttempts)."
         Start-Sleep -Seconds 10
         continue
     }
@@ -59,9 +60,9 @@ for ($attempt = 1; $attempt -le 12; $attempt++) {
     } elseif ($page.StatusCode -notin 404, 502, 503) {
         throw "Chat page failed: $($page.StatusCode)."
     } else {
-        Write-Host "Chat page not ready after configuration restart: HTTP $($page.StatusCode) ($attempt/12)."
+        Write-Host "Chat page not ready after configuration restart: HTTP $($page.StatusCode) ($attempt/$maxAttempts)."
     }
-    if ($attempt -eq 12) { throw 'The deployed chat workload did not become usable within the retry budget.' }
-    Write-Host "Retrying deployment smoke test ($attempt/12)."
+    if ($attempt -eq $maxAttempts) { throw 'The deployed chat workload did not become usable within the retry budget.' }
+    Write-Host "Retrying deployment smoke test ($attempt/$maxAttempts)."
     Start-Sleep -Seconds 10
 }

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": { "value": "${AZURE_ENV_NAME}" },
+    "location": { "value": "${AZURE_LOCATION}" },
+    "foundryLocation": { "value": "${FOUNDRY_LOCATION}" },
+    "foundryDeploymentName": { "value": "${FOUNDRY_DEPLOYMENT_NAME=gpt-5.4-mini}" },
+    "chatApiClientId": { "value": "${CHAT_API_CLIENT_ID}" },
+    "runtimeStack": { "value": "${AZURE_DOTNET_RUNTIME_STACK}" },
+    "webSku": { "value": "${WEB_APP_SKU=B1}" },
+    "enableObservability": { "value": "${ENABLE_OBSERVABILITY=false}" },
+    "sourceVersion": { "value": "${SOURCE_VERSION=}" },
+    "usePreparedAccess": { "value": "${USE_PREPARED_ACCESS=false}" },
+    "preparedWebIdentityName": { "value": "${PREPARED_WEB_IDENTITY_NAME=}" },
+    "preparedChatIdentityName": { "value": "${PREPARED_CHAT_IDENTITY_NAME=}" }
+  }
+}

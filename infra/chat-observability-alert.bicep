@@ -2,6 +2,9 @@ param location string = resourceGroup().location
 param workspaceResourceId string
 @minLength(1)
 param environmentName string
+@minLength(1)
+@description('Chat service cloud role name as reported by Application Insights.')
+param chatRole string
 @description('Existing action group ID. Leave empty for an alert visible in Azure Monitor without notifications.')
 param actionGroupId string = ''
 
@@ -22,11 +25,11 @@ resource alert 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = {
       allOf: [{
         query: format('''
           AppDependencies
-          | where AppRoleName == "eshop-chat" and Name == "eshop.chat"
+          | where AppRoleName == base64_decode_tostring("{1}") and Name == "eshop.chat"
           | where tostring(Properties["deployment.environment"]) == base64_decode_tostring("{0}")
           | where tostring(Properties["chat.outcome"]) == "failed"
           | summarize FailedChatOperations = count()
-          ''', base64(environmentName))
+          ''', base64(environmentName), base64(chatRole))
         timeAggregation: 'Maximum'
         metricMeasureColumn: 'FailedChatOperations'
         operator: 'GreaterThanOrEqual'

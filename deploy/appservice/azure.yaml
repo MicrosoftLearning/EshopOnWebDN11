@@ -1,0 +1,19 @@
+name: eshoponweb-dn11-appservice
+infra:
+  provider: bicep
+  path: ../../infra/azd-appservice
+hooks:
+  preup:
+    shell: pwsh
+    run: ../../scripts/Azd-AppService.ps1 -Phase Initialize
+    continueOnError: false
+  postdeploy:
+    shell: pwsh
+    run: ../../scripts/Azd-AppService.ps1 -Phase Verify
+    continueOnError: false
+services:
+  web:
+    project: ../../src/Web
+    language: csharp
+    host: appservice
+    resourceName: ${AZURE_WEBAPP_NAME}

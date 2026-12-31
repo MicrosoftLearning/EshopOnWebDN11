@@ -3,6 +3,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\.OperationalInsights/workspaces/[^/]+$')][string] $WorkspaceResourceId,
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$')][string] $EnvironmentName,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string] $SourceVersion,
+    [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]{0,59}$')][string] $WebRole,
+    [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]{0,59}$')][string] $ChatRole,
     [string] $OutputPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts/observability-workbook.json')
 )
 Set-StrictMode -Version Latest
@@ -21,7 +23,8 @@ foreach ($query in @(
     @{ file = 'chat-outcomes.kql'; title = 'Chat operations and trace IDs' }
 )) {
     $text = (Get-Content (Join-Path $PSScriptRoot $query.file) -Raw).
-        Replace('YOUR-ENVIRONMENT', $EnvironmentName).Replace('YOUR-SOURCE-VERSION', $SourceVersion)
+        Replace('YOUR-ENVIRONMENT', $EnvironmentName).Replace('YOUR-SOURCE-VERSION', $SourceVersion).
+        Replace('YOUR-WEB-ROLE', $WebRole).Replace('YOUR-CHAT-ROLE', $ChatRole)
     $items += @{
         type = 3
         name = $query.file

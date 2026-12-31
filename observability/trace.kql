@@ -1,10 +1,12 @@
 let TraceId = "YOUR-OPERATION-ID";
+let WebRole = "YOUR-WEB-ROLE";
+let ChatRole = "YOUR-CHAT-ROLE";
 union
     (AppRequests | extend RecordType = "request"),
     (AppDependencies | extend RecordType = "dependency"),
     (AppTraces | extend RecordType = "log")
 | where TimeGenerated > ago(30m) and OperationId == TraceId
-| where AppRoleName in ("eshop-web", "eshop-chat")
+| where AppRoleName in (WebRole, ChatRole)
 | project TimeGenerated, AppRoleName, RecordType, Name, Message, Id, ParentId,
     OperationId, Success, ResultCode, DurationMs, Properties
 | order by TimeGenerated asc

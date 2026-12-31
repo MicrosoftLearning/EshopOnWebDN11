@@ -186,9 +186,7 @@ These definitions build from this repository's root, which contains
 - GitHub discovers the supplied definitions in the repository-root
   `.github/workflows`. [dotnetcore.yml](.github/workflows/dotnetcore.yml)
   provides CI; [eshoponweb-cicd.yml](.github/workflows/eshoponweb-cicd.yml)
-  provides manual build/deployment. In your own clone, the release lab copies
-  the full chat workflow to a separately named lab workflow before editing it.
-  Do not overwrite an existing workflow.
+  provides manual build/deployment. Do not overwrite an existing workflow.
 - GitHub deployment uses Azure OIDC, not a committed client secret. Configure
   a federated identity for the learner repository's `Development` environment
   and set its variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
@@ -223,6 +221,20 @@ a missing Bicep template. It now fails explicitly before provisioning and direct
 you to the supported single-container or full chat recipe.
 
 ### Full Web + ChatApi + Foundry deployment
+
+The approval-gated App Service release labs use
+[Azure Pipelines](.ado/eshoponweb-appservice-release.yml) or
+[GitHub Actions](.github/workflows/eshoponweb-appservice-release.yml).
+They deploy Foundry and Web with chat disabled, then deploy ChatApi to a second
+App Service after approval. Both use a prepared Chat managed identity, Chat API
+registration, and federated deployment identity with Contributor on an existing
+dedicated resource group. The Chat identity needs Cognitive Services OpenAI User
+on that group before deployment so it inherits access to the new Foundry account.
+The deployment does not create role assignments. The hoster or an authorized
+administrator must perform those grants beforehand. The matching lab guides
+describe setup, approval and cleanup; these resources incur charges.
+
+The following container-based definitions remain available for other labs:
 
 Use [eshoponweb-chat-cicd.yml for Azure DevOps](.ado/eshoponweb-chat-cicd.yml)
 or [eshoponweb-chat-cicd.yml for GitHub](.github/workflows/eshoponweb-chat-cicd.yml).
@@ -538,6 +550,36 @@ After logging in with the following command, you will be able to use the azd cli
 azd auth login
 ```
 
+For an App Service-only deployment, use the separate `deploy/appservice` azd
+project. It deploys Web and ChatApi to two Linux Web Apps on one App Service plan,
+plus Foundry. It does not create Container Apps or a container registry and does
+not require Docker. The existing root azd project remains the container-based
+observability lab.
+
+From the repository root, with an existing dedicated resource group:
+
+```powershell
+Set-Location deploy/appservice
+azd env new "<ENVIRONMENT-NAME>" --subscription "<SUBSCRIPTION-ID>" --location "<REGION>"
+azd env set AZURE_RESOURCE_GROUP "<EXISTING-RESOURCE-GROUP>"
+azd env set FOUNDRY_LOCATION "<FOUNDRY-REGION>"
+azd env set ENABLE_OBSERVABILITY true
+azd up
+```
+
+Observability is optional; omit `ENABLE_OBSERVABILITY` to disable it. The
+App Service project uses the same prepared-access identity settings described
+below, except it requires neither AcrPush nor AcrPull. An authorized preparer
+must grant the Chat identity Cognitive Services OpenAI User and, when telemetry
+is enabled, grant both identities Monitoring Metrics Publisher, at the dedicated
+resource-group scope. Set `CHAT_API_CLIENT_ID` to reuse an existing Chat API
+registration. In self-managed mode, provisioning requires role-assignment
+authority and can create that registration. The observability hook requires
+committed application and deployment changes so telemetry identifies the
+deployed source. Provisioning and the final live chat check incur Azure charges.
+
+For the container-based deployment, return to the sample folder:
+
 Then, from this sample folder, execute `azd init` to initialize the existing project.
 ```
 azd init
@@ -550,8 +592,9 @@ Neither SQL nor Key Vault is deployed.
 
 Prerequisites: .NET 11 SDK, PowerShell 7.4+, Node.js, Azure CLI, azd, and a running
 Linux Docker engine. Sign both Azure CLI and azd into the subscription tenant.
-The provisioning identity needs resource deployment and role-assignment
-permissions. Interactive deployment also requires permission to create an Entra
+Use an existing, dedicated resource group. By default, the provisioning identity
+needs resource deployment and role-assignment permissions in that group.
+Interactive deployment also requires permission to create an Entra
 application; alternatively configure an instructor-provided API registration:
 `azd env set CHAT_API_CLIENT_ID "<API-CLIENT-ID>"`.
 
@@ -559,10 +602,11 @@ application; alternatively configure an instructor-provided API registration:
 az login --tenant "<TENANT-ID>"
 azd auth login --tenant-id "<TENANT-ID>"
 azd env new "<ENVIRONMENT-NAME>" --subscription "<SUBSCRIPTION-ID>" --location "<REGION>"
+azd env set AZURE_RESOURCE_GROUP "<EXISTING-LAB-RESOURCE-GROUP>"
 azd up
 ```
 
-The hooks validate/build/test the application, provision `rg-{env name}`, push
+The hooks validate/build/test the application, provision into the existing group, push
 the tested ChatApi image, configure managed-identity authentication, and deploy
 Web through azd. A post-deployment smoke test checks anonymous ChatApi rejection
 and an actual catalog-grounded Foundry response. Errors stop deployment.
@@ -585,15 +629,26 @@ create duplicates. Azd supplies the provisioning principal ID. For noninteractiv
 service-principal provisioning, also set `DEPLOYMENT_PRINCIPAL_TYPE=ServicePrincipal`
 and authenticate both Azure CLI and azd as that principal.
 
+For hosted labs, an administrator can prepare separate Web and Chat
+user-assigned identities and their registry, Foundry and telemetry role
+assignments before deployment. Grant the learner Contributor and AcrPush on
+the dedicated group and provide a prepared Chat API registration. Set
+`USE_PREPARED_ACCESS=true`, `PREPARED_WEB_IDENTITY_NAME`,
+`PREPARED_CHAT_IDENTITY_NAME` and `CHAT_API_CLIENT_ID` in the azd environment.
+In this mode, the template uses those identities and does not create role
+assignments. The pre-existing Foundry option requires a separately prepared
+Foundry grant at the account's scope.
+
 To reuse Foundry, set `USE_EXISTING_FOUNDRY=true`,
 `EXISTING_FOUNDRY_RESOURCE_GROUP`, `EXISTING_FOUNDRY_ACCOUNT_NAME`,
 `EXISTING_FOUNDRY_ENDPOINT`, and `FOUNDRY_DEPLOYMENT_NAME` before provisioning.
 New-model region/quota availability must match `FOUNDRY_LOCATION` (defaults to
 the selected region).
 
-`azd down` removes the Azure resource group and its chargeable workloads.
-It does **not** remove the separate Entra registration; delete that registration
-separately when it is no longer needed. Retain the local environment state until
+Before cleanup, verify the azd environment targets only dedicated lab resources.
+Do not run `azd down` against shared or provider-managed resources. It does
+**not** remove the separate Entra registration; delete that registration
+separately when it is no longer needed. Retain local environment state until
 cleanup is complete.
 
 ### Optional observability lab
@@ -607,8 +662,9 @@ azd env set ENABLE_OBSERVABILITY true
 This adds a workspace-based Application Insights resource to the existing
 Log Analytics workspace. Web and ChatApi use Azure Monitor OpenTelemetry,
 distinct service roles, and managed-identity-authenticated ingestion.
-Local/key-based ingestion is disabled; each workload identity receives
-**Monitoring Metrics Publisher** on that Application Insights resource only.
+Local/key-based ingestion is disabled; each workload identity needs
+**Monitoring Metrics Publisher** on the Application Insights resource.
+In prepared-access mode, this can be inherited from the dedicated group.
 No connection-string credential or client secret is required.
 
 Request/dependency traces carry `deployment.environment`, `source.commit` and
@@ -622,9 +678,13 @@ The lab records all traces for its small traffic sample and disables Live
 Metrics; review sampling, retention, privacy and cost before production use.
 
 [Monitoring assets](observability) include workspace-schema KQL, a workbook
-generator and a runbook template. The
+generator and a runbook template. Set the Web and Chat cloud role placeholders
+to the roles reported by Application Insights. In the App Service project,
+these are the `AZURE_WEBAPP_NAME` and `AZURE_CHAT_APP_NAME` azd outputs; pass
+them as `-WebRole` and `-ChatRole` to the workbook generator. The
 [alert template](infra/chat-observability-alert.bicep) creates a separate,
-learner-deployed three-failures-in-five-minutes alert. It is not enabled merely
+learner-deployed three-failures-in-five-minutes alert; provide its `chatRole`
+parameter with the Chat cloud role. It is not enabled merely
 by switching on instrumentation. No data is unknown, and an alert resolving
 does not prove that chat is healthy.
 

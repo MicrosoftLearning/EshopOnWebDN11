@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string] $ArtifactRoot,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string] $SourceVersion,
-    [switch] $BuildChatImage
+    [switch] $BuildChatImage,
+    [switch] $PackageChatZip
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -56,6 +57,11 @@ try {
         webZipSha256 = (Get-FileHash $webZip -Algorithm SHA256).Hash.ToLowerInvariant()
         imageTag = "eshoponweb/chat:$SourceVersion"
         hasChatImage = [bool] $BuildChatImage
+    }
+    if ($PackageChatZip) {
+        $chatZip = Join-Path $ArtifactRoot 'ChatApi.zip'
+        [IO.Compression.ZipFile]::CreateFromDirectory($chatPublish, $chatZip)
+        $manifest.chatZipSha256 = (Get-FileHash $chatZip -Algorithm SHA256).Hash.ToLowerInvariant()
     }
     if ($BuildChatImage) {
         docker build --pull --platform linux/amd64 --label "org.opencontainers.image.revision=$SourceVersion" `

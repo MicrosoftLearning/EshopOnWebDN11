@@ -1,4 +1,4 @@
-targetScope = 'subscription'
+targetScope = 'resourceGroup'
 @minLength(1)
 param environmentName string
 param location string
@@ -14,15 +14,11 @@ param runtimeStack string = 'dotnet|11'
 param webSku string = 'B1'
 param enableObservability bool = false
 param sourceVersion string = ''
-
-resource group 'Microsoft.Resources/resourceGroups@2022-09-01' = {
-  name: 'rg-${environmentName}'
-  location: location
-  tags: { 'azd-env-name': environmentName }
-}
+param usePreparedAccess bool = false
+param preparedWebIdentityName string = ''
+param preparedChatIdentityName string = ''
 module foundation '../chat-foundation.bicep' = {
   name: 'eshop-chat-foundation'
-  scope: group
   params: {
     location: location
     foundryLocation: foundryLocation
@@ -39,9 +35,12 @@ module foundation '../chat-foundation.bicep' = {
     existingFoundryAccountName: existingFoundryAccountName
     existingFoundryEndpoint: existingFoundryEndpoint
     deploymentName: deploymentName
+    usePreparedAccess: usePreparedAccess
+    preparedWebIdentityName: preparedWebIdentityName
+    preparedChatIdentityName: preparedChatIdentityName
   }
 }
-output AZURE_RESOURCE_GROUP string = group.name
+output AZURE_RESOURCE_GROUP string = resourceGroup().name
 output AZURE_WEBAPP_NAME string = foundation.outputs.webAppName
 output AZURE_CHAT_APP_NAME string = foundation.outputs.chatAppName
 output AZD_CHAT_FOUNDATION object = foundation.outputs

@@ -1,0 +1,128 @@
+trigger: none
+
+parameters:
+- name: deploy
+  type: boolean
+  default: false
+
+variables:
+  azureServiceConnection: 'eshop-release-azure'
+  resourceGroup: 'YOUR-LAB-RESOURCE-GROUP'
+  location: 'YOUR-LAB-REGION'
+  chatApiClientId: 'YOUR-CHAT-API-CLIENT-ID'
+  chatIdentityName: 'YOUR-CHAT-MANAGED-IDENTITY-NAME'
+  foundryLocation: 'YOUR-FOUNDRY-REGION'
+  foundryDeploymentName: 'gpt-5.4-mini'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+- stage: CI
+  jobs:
+  - job: BuildAndTest
+    steps:
+    - checkout: self
+    - task: UseDotNet@2
+      inputs:
+        packageType: sdk
+        useGlobalJson: true
+        workingDirectory: '$(Build.SourcesDirectory)'
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '22.x'
+    - pwsh: '& "$(Build.SourcesDirectory)/tests/PowerShell/AppServiceRelease.Tests.ps1"'
+      displayName: Test release safeguards
+    - pwsh: |
+        & "$(Build.SourcesDirectory)/scripts/Build-Course.ps1" -ArtifactRoot "$(Build.ArtifactStagingDirectory)/Course" -SourceVersion "$(Build.SourceVersion)" -PackageChatZip
+      displayName: Test and package both applications
+      env:
+        VSTestTestCaseFilter: 'FullyQualifiedName!~Microsoft.eShopWeb.FunctionalTests.Web.Chat.CatalogChatTests.TracesCompletedAndFailedAnswersEvenWhenHttpReturns200'
+    - pwsh: '& "$(Build.SourcesDirectory)/tests/PowerShell/AppServiceChatHost.Tests.ps1" -ArtifactRoot "$(Build.ArtifactStagingDirectory)/Course"'
+      displayName: Test hosted ChatApi configuration
+    - publish: '$(Build.ArtifactStagingDirectory)/Course'
+      artifact: Course
+
+- stage: Infrastructure
+  dependsOn: CI
+  condition: and(succeeded(), ${{ eq(parameters.deploy, true) }}, eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+  jobs:
+  - deployment: Foundation
+    environment: Training
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: none
+          - download: current
+            artifact: Course
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: pscore
+              scriptLocation: scriptPath
+              scriptPath: '$(Pipeline.Workspace)/Course/Scripts/Deploy-AppServiceRelease.ps1'
+              arguments: '-Phase Foundation -ArtifactRoot "$(Pipeline.Workspace)/Course" -MetadataRoot "$(Pipeline.Workspace)/Metadata"'
+            env:
+              SOURCE_VERSION: $(Build.SourceVersion)
+              AZURE_RESOURCE_GROUP: $(resourceGroup)
+              AZURE_LOCATION: $(location)
+              CHAT_API_CLIENT_ID: $(chatApiClientId)
+              CHAT_IDENTITY_NAME: $(chatIdentityName)
+              FOUNDRY_LOCATION: $(foundryLocation)
+              FOUNDRY_DEPLOYMENT_NAME: $(foundryDeploymentName)
+          - publish: '$(Pipeline.Workspace)/Metadata'
+            artifact: DeploymentMetadata
+
+- stage: Web
+  dependsOn: Infrastructure
+  jobs:
+  - deployment: Storefront
+    environment: Training
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: none
+          - download: current
+            artifact: Course
+          - download: current
+            artifact: DeploymentMetadata
+          - task: AzureCLI@2
+            displayName: Deploy Web with chat disabled
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: pscore
+              scriptLocation: scriptPath
+              scriptPath: '$(Pipeline.Workspace)/Course/Scripts/Deploy-AppServiceRelease.ps1'
+              arguments: '-Phase Web -ArtifactRoot "$(Pipeline.Workspace)/Course" -MetadataRoot "$(Pipeline.Workspace)/DeploymentMetadata"'
+            env:
+              SOURCE_VERSION: $(Build.SourceVersion)
+              AZURE_RESOURCE_GROUP: $(resourceGroup)
+
+- stage: Chat
+  dependsOn: Web
+  jobs:
+  - deployment: ChatApi
+    environment: Training-Chat
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: none
+          - download: current
+            artifact: Course
+          - download: current
+            artifact: DeploymentMetadata
+          - task: AzureCLI@2
+            displayName: Deploy and verify ChatApi, then enable and verify Web chat
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: pscore
+              scriptLocation: scriptPath
+              scriptPath: '$(Pipeline.Workspace)/Course/Scripts/Deploy-AppServiceRelease.ps1'
+              arguments: '-Phase Chat -ArtifactRoot "$(Pipeline.Workspace)/Course" -MetadataRoot "$(Pipeline.Workspace)/DeploymentMetadata"'
+            env:
+              SOURCE_VERSION: $(Build.SourceVersion)
+              AZURE_RESOURCE_GROUP: $(resourceGroup)
+              CHAT_API_CLIENT_ID: $(chatApiClientId)

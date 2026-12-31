@@ -3,6 +3,7 @@ param workspaceResourceId string
 param webPrincipalId string
 param chatPrincipalId string
 param tags object = {}
+param createRoleAssignments bool = true
 
 resource insights 'Microsoft.Insights/components@2020-02-02' = {
   name: 'appi-eshop-${uniqueString(resourceGroup().id)}'
@@ -18,7 +19,7 @@ resource insights 'Microsoft.Insights/components@2020-02-02' = {
 }
 
 var publisherRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '3913510d-42f4-4e42-8a64-420c390055eb')
-resource ingestionAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for principalId in [webPrincipalId, chatPrincipalId]: {
+resource ingestionAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for principalId in [webPrincipalId, chatPrincipalId]: if (createRoleAssignments) {
   name: guid(insights.id, principalId, publisherRole)
   scope: insights
   properties: {

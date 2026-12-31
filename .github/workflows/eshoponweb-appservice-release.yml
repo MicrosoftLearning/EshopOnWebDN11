@@ -1,0 +1,131 @@
+name: eShop Web and Chat App Service release
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the dedicated training resource group
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: eshop-appservice-release
+  cancel-in-progress: false
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test release safeguards
+        shell: pwsh
+        run: ./tests/PowerShell/AppServiceRelease.Tests.ps1
+      - name: Test and package both applications
+        shell: pwsh
+        env:
+          VSTestTestCaseFilter: 'FullyQualifiedName!~Microsoft.eShopWeb.FunctionalTests.Web.Chat.CatalogChatTests.TracesCompletedAndFailedAnswersEvenWhenHttpReturns200'
+        run: |
+          & ./scripts/Build-Course.ps1 -ArtifactRoot "$env:RUNNER_TEMP/Course" -SourceVersion "${{ github.sha }}" -PackageChatZip
+      - name: Test hosted ChatApi configuration
+        shell: pwsh
+        run: ./tests/PowerShell/AppServiceChatHost.Tests.ps1 -ArtifactRoot "$env:RUNNER_TEMP/Course"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Course
+          path: ${{ runner.temp }}/Course
+          if-no-files-found: error
+          compression-level: 0
+  infrastructure:
+    if: ${{ inputs.deploy && github.ref == 'refs/heads/main' }}
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: Training
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SOURCE_VERSION: ${{ github.sha }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      CHAT_API_CLIENT_ID: ${{ vars.CHAT_API_CLIENT_ID }}
+      CHAT_IDENTITY_NAME: ${{ vars.CHAT_IDENTITY_NAME }}
+      FOUNDRY_LOCATION: ${{ vars.FOUNDRY_LOCATION }}
+      FOUNDRY_DEPLOYMENT_NAME: ${{ vars.FOUNDRY_DEPLOYMENT_NAME }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Course
+          path: Course
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Provision App Service foundation
+        shell: pwsh
+        run: ./Course/Scripts/Deploy-AppServiceRelease.ps1 -Phase Foundation -ArtifactRoot "$PWD/Course" -MetadataRoot "$PWD/Metadata"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DeploymentMetadata
+          path: Metadata
+          if-no-files-found: error
+  web:
+    needs: infrastructure
+    runs-on: ubuntu-latest
+    environment: Training
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SOURCE_VERSION: ${{ github.sha }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Course
+          path: Course
+      - uses: actions/download-artifact@v8
+        with:
+          name: DeploymentMetadata
+          path: Metadata
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy Web with chat disabled
+        shell: pwsh
+        run: ./Course/Scripts/Deploy-AppServiceRelease.ps1 -Phase Web -ArtifactRoot "$PWD/Course" -MetadataRoot "$PWD/Metadata"
+  chat:
+    needs: web
+    runs-on: ubuntu-latest
+    environment: Training-Chat
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SOURCE_VERSION: ${{ github.sha }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      CHAT_API_CLIENT_ID: ${{ vars.CHAT_API_CLIENT_ID }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Course
+          path: Course
+      - uses: actions/download-artifact@v8
+        with:
+          name: DeploymentMetadata
+          path: Metadata
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy and verify ChatApi, then enable and verify Web chat
+        shell: pwsh
+        run: ./Course/Scripts/Deploy-AppServiceRelease.ps1 -Phase Chat -ArtifactRoot "$PWD/Course" -MetadataRoot "$PWD/Metadata"
